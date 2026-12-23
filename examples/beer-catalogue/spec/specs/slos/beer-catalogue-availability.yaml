@@ -1,0 +1,35 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: beer-catalogue-availability
+  displayName: The catalogue answers without failing
+spec:
+  description: Callers get an answer that is not a server error.
+  service: beer-catalogue
+  indicator:
+    metadata:
+      name: beer-catalogue-server-errors
+    spec:
+      ratioMetric:
+        counter: true
+        bad:
+          metricSource:
+            type: Cloudflare
+            spec:
+              namespace: Worker/Api
+              metricName: 5xx
+              stat: Sum
+        total:
+          metricSource:
+            type: Cloudflare
+            spec:
+              namespace: Worker/Api
+              metricName: Count
+              stat: Sum
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - displayName: 99.9% of requests answered without a server error
+      target: 0.999

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Keeps the template's pins moving: npm (wrangler and workerd with it), GitHub Actions, mise tools, Prism and schemathesis versions in Taskfile.yml, and the commits skills are copied from (skills.json). Security fixes are Dependabot's (.github/dependabot.yml), so Renovate raises none of its own. One-time setup: install the Renovate app on the repository.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "baseBranchPatterns": [
+    "main"
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The repositories skills are copied from (skills.json). After the commit moves, run task skills:fetch and commit: skills:check fails until the copies match",
+      "managerFilePatterns": [
+        "/^skills\\.json$/"
+      ],
+      "matchStrings": [
+        "\"repository\": \"(?<packageName>[^\"]+)\",\\s*\"branch\": \"(?<currentValue>[^\"]+)\",\\s*\"commit\": \"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "depNameTemplate": "{{packageName}}",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "customType": "regex",
+      "description": "Prism, fetched on demand by task mock",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "PRISM_VERSION: (?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "@stoplight/prism-cli",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "schemathesis, run through uvx by task contract:fuzz",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "SCHEMATHESIS_VERSION: (?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "schemathesis",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "[component:data] The Data Contract CLI, run through uvx by the data:* tasks",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "DATACONTRACT_CLI_VERSION: (?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "datacontract-cli",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "[component:data] DuckDB, run through uvx by task data:query and inside Harlequin",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "DUCKDB_VERSION: (?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "duckdb-cli",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "[component:data] Harlequin, run through uvx by task data:browse",
+      "managerFilePatterns": [
+        "/^Taskfile\\.yml$/"
+      ],
+      "matchStrings": [
+        "HARLEQUIN_VERSION: (?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "harlequin",
+      "datasourceTemplate": "pypi"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Skill sources move often and each update needs task skills:fetch run on its branch; once a week is enough",
+      "matchFileNames": [
+        "skills.json"
+      ],
+      "schedule": [
+        "before 6am on monday"
+      ]
+    },
+    {
+      "description": "A release is proposed once it is three days old: a compromised package is usually found and withdrawn within that. Only where the registry says when a release was made; the emulator and the skill sources are not held back",
+      "matchDatasources": [
+        "npm",
+        "pypi"
+      ],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "One pull request for routine npm updates",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "npm minor and patch"
+    }
+  ]
+}

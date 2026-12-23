@@ -1,0 +1,29 @@
+{
+  "name": "template-cloudflare-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BDD and contract driven Cloudflare Workers API template.",
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "hyparquet-writer": "^0.18.1",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "@cucumber/cucumber": "^13.3.0",
+    "@stoplight/spectral-cli": "^6.17.1",
+    "@types/node": "^22.20.7",
+    "aws4fetch": "^1.0.20",
+    "httpyac": "^6.16.7",
+    "hyparquet": "^1.33.2",
+    "jsonc-parser": "^3.3.1",
+    "openapi-typescript": "^7.13.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0",
+    "yaml": "^2.9.1"
+  }
+}

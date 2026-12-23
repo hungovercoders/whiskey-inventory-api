@@ -1,0 +1,128 @@
+{
+  "$comment": "The template's optional components: what an API may remove (task component:remove -- <name>) and bring back (task component:add -- <name>). Each has a title, the components it needs, the files and directories (ending in /) it owns, and the gates it adds to a stage of task check (spec, implemented) and to task ci. Its sections of shared files are marked component:<name>:start and component:<name>:end; its Renovate rules have a description starting [component:<name>]; its entries in skills.json have \"component\": \"<name>\". template is where a removed component is restored from: point it at your own copy if you forked the template.",
+  "template": {
+    "repository": "https://github.com/hungovercoders/template-cloudflare-api",
+    "branch": "main"
+  },
+  "components": {
+    "asyncapi": {
+      "title": "The AsyncAPI contract (specs/contracts/asyncapi.yaml), its gates and the CloudEvents envelope: the messages an API receives and the events it publishes",
+      "files": [
+        "tools/asyncapi/",
+        "rules/asyncapi.yaml",
+        "test/asyncapi.test.ts",
+        "src/lib/cloudevents.ts",
+        "src/lib/cloudevents-schemas.ts",
+        "test/cloudevents.test.ts"
+      ],
+      "gates": {
+        "install": [
+          "asyncapi:install"
+        ],
+        "generate": [
+          "asyncapi:generate"
+        ],
+        "spec": [
+          "asyncapi:check",
+          "asyncapi:lint",
+          "asyncapi:compat",
+          "asyncapi:examples:check"
+        ],
+        "ci": [
+          "asyncapi:check",
+          "asyncapi:lint",
+          "asyncapi:compat",
+          "asyncapi:examples:check"
+        ]
+      }
+    },
+    "consume": {
+      "title": "Async input: the API takes messages from a Cloudflare Queue, each a receive operation of the AsyncAPI contract",
+      "needs": [
+        "asyncapi"
+      ],
+      "files": [
+        "migrations/0000_consume.sql",
+        "src/lib/consumer.ts",
+        "scripts/consume.ts",
+        "steps/messages.ts",
+        "local/queue.ts",
+        "test/consumer.test.ts",
+        "test/consumers.test.ts",
+        ".claude/skills/implement-api/messages.md"
+      ],
+      "gates": {
+        "generate": [
+          "consume:generate"
+        ],
+        "scaffold": [
+          "consume:scaffold"
+        ],
+        "acceptance": [
+          "consume:check"
+        ]
+      }
+    },
+    "publish": {
+      "title": "Published events: what the API does is published to a Cloudflare Queue through an outbox, each a send operation of the AsyncAPI contract",
+      "needs": [
+        "asyncapi"
+      ],
+      "files": [
+        "migrations/0000_publish.sql",
+        "src/lib/outbox.ts",
+        "src/lib/forwarder.ts",
+        "scripts/publish.ts",
+        "steps/events.ts",
+        "local/events.ts",
+        "test/forwarder.test.ts",
+        ".claude/skills/implement-api/events.md"
+      ],
+      "gates": {
+        "generate": [
+          "publish:generate"
+        ],
+        "acceptance": [
+          "publish:check"
+        ]
+      }
+    },
+    "data": {
+      "title": "Events as data: every published event is kept in R2, under an ODCS data contract (specs/contracts/datacontract.yaml) that says where and for how long, and tests the data",
+      "needs": [
+        "publish"
+      ],
+      "files": [
+        "scripts/data.ts",
+        "local/data.ts",
+        "rules/datacontract.yaml",
+        "test/data.test.ts",
+        "docs/data.md",
+        ".claude/skills/write-spec/data.md",
+        ".claude/skills/implement-api/data.md",
+        "src/lib/data.ts",
+        "src/lib/compactor.ts",
+        "test/compactor.test.ts",
+        "test/data-store.test.ts"
+      ],
+      "gates": {
+        "generate": [
+          "data:layout"
+        ],
+        "spec": [
+          "data:lint",
+          "data:check",
+          "data:compat"
+        ],
+        "ci": [
+          "data:lint",
+          "data:check",
+          "data:compat"
+        ],
+        "acceptance": [
+          "data:test"
+        ]
+      }
+    }
+  }
+}

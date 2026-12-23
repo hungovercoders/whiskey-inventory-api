@@ -1,0 +1,647 @@
+version: '3'
+
+vars:
+  # Prism serves a mock of the contract. Only `task mock` uses it, so it is
+  # fetched on demand at this version rather than installed with the project.
+  PRISM_VERSION: 5.14.2
+  # schemathesis generates the fuzz requests. An exact version, so the fuzz gate
+  # only changes what it sends or checks in a commit; it runs through uvx.
+  SCHEMATHESIS_VERSION: 4.33.4
+  MOCK_PORT: '{{.MOCK_PORT | default "4010"}}'
+  # component:data:start
+  # The version of the Open Data Contract Standard specs/contracts/datacontract.v<N>.yaml are
+  # written in: the one place it is chosen. Moving to the next is this line,
+  # the contract's apiVersion, and whatever `task data:lint` then says.
+  ODCS_VERSION: v3.2.0
+  # The Data Contract CLI lints, compares and tests the data contract; DuckDB
+  # queries the data and Harlequin browses it, on the same DuckDB. Exact
+  # versions; all three run through uvx.
+  DATACONTRACT_CLI_VERSION: 1.2.10
+  DUCKDB_VERSION: 2.0.0
+  HARLEQUIN_VERSION: 2.17.0
+  # component:data:end
+
+env:
+  # cucumber and the scripts load TypeScript directly.
+  NODE_OPTIONS: --import tsx
+  # Wrangler sends usage telemetry unless told not to; nothing here needs it to.
+  WRANGLER_SEND_METRICS: 'false'
+  # The local stack has no use for where a request came from, so workerd is not
+  # sent to look it up: nothing here needs the network.
+  CLOUDFLARE_CF_FETCH_ENABLED: 'false'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - task --list
+
+  install:
+    desc: Install the npm dependencies
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - npm ci
+      # What an optional component installs for itself.
+      - node --import tsx scripts/components.ts run install
+    sources:
+      - package-lock.json
+      - components.json
+      - .components
+      - tools/*/package-lock.json
+    generates:
+      - node_modules/.package-lock.json
+
+  generate:
+    desc: Generate what follows from every specs/contracts/openapi.v<N>.yaml - the runtime contract, its types and validators, the route table - and the Wrangler config and types of the Worker
+    deps: [install]
+    cmds:
+      - node scripts/generate.ts
+      # What an optional component generates from a contract of its own.
+      - node scripts/components.ts run generate
+    sources:
+      - specs/contracts/*.yaml
+      - wrangler.jsonc
+      - scripts/generate.ts
+      - scripts/contracts.ts
+      - scripts/validators.ts
+      - scripts/wrangler-config.ts
+      - tools/**/*.ts
+    generates:
+      - src/generated/openapi.json
+      - src/generated/api.d.ts
+      - src/generated/routes.ts
+      - src/generated/validators.js
+      - src/generated/wrangler.json
+      - src/generated/worker.d.ts
+
+  skeleton:check:
+    desc: Gate - no skeleton file differs from skeleton.lock; the skeleton is the same for every API
+    deps: [install]
+    cmds:
+      - node scripts/skeleton.ts check
+
+  skeleton:lock:
+    desc: Accept the skeleton as it is now - a deliberate step for a person, after changing the skeleton on purpose
+    deps: [install]
+    cmds:
+      - node scripts/skeleton.ts lock
+
+  docs:check:
+    desc: Gate - AGENTS.md, the skills, the README and the guides are within their line budgets, and their links resolve
+    deps: [install]
+    cmds:
+      - node scripts/docs-check.ts
+
+  example:
+    desc: Make a worked example at a phase - the template with the example's overlays laid over it (examples/<name>/<phase>) - as a repository of its own in .local/examples/<name>-<phase>, to run, change or test there (task example -- beer-catalogue implementation)
+    deps: [install]
+    cmds:
+      - node scripts/example.ts make {{.CLI_ARGS}}
+
+  example:save:
+    desc: Write what a made example adds to the phase below back into its overlay, after changing it in .local/examples/<name>-<phase> (task example:save -- beer-catalogue implementation)
+    deps: [install]
+    cmds:
+      - node scripts/example.ts save {{.CLI_ARGS}}
+
+  example:check:
+    desc: Gate - every example in examples/ has every phase, and each only adds what an API owns - never a skeleton file
+    deps: [install]
+    cmds:
+      - node scripts/example.ts check
+
+  changelog:generate:
+    desc: Write CHANGELOG.md from the history - every change merged into the default branch before this one, newest first, grouped by kind (the template's; an API's branch skips it)
+    deps: [install]
+    cmds:
+      - node scripts/changelog.ts generate
+
+  changelog:check:
+    desc: Gate - CHANGELOG.md is what changelog:generate writes from the history (the template's; an API's branch skips it)
+    deps: [install]
+    cmds:
+      - node scripts/changelog.ts check
+
+  # component:asyncapi:start
+  asyncapi:install:
+    desc: Install AsyncAPI's own tools (parser, diff, Modelina) - a package of their own in tools/asyncapi, so they leave with the component
+    # task install runs this (what a component installs for itself), so the
+    # tasks below depend on install alone and there are never two at once.
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - npm ci --prefix tools/asyncapi
+    sources:
+      - tools/asyncapi/package-lock.json
+    generates:
+      - tools/asyncapi/node_modules/.package-lock.json
+
+  asyncapi:check:
+    desc: Gate - every specs/contracts/asyncapi.v<N>.yaml is a valid AsyncAPI 3 contract of major N with versioned names, and every operation is covered by a tagged scenario (nothing to do without one)
+    deps: [install]
+    cmds:
+      - node tools/asyncapi/asyncapi.ts check
+
+  asyncapi:lint:
+    desc: Gate - every major's AsyncAPI contract meets the house rules (rules/asyncapi.yaml) and this API's own (.spectral.asyncapi.yaml); warnings fail
+    deps: [install]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - |
+        set -- specs/contracts/asyncapi.v*.yaml
+        test -e "$1" || { echo "asyncapi:lint - no specs/contracts/asyncapi.v<N>.yaml, so this API has no asynchronous side to check"; exit 0; }
+        rules=rules/asyncapi.yaml; test -f .spectral.asyncapi.yaml && rules=.spectral.asyncapi.yaml
+        node --import tsx scripts/rulesets.ts "$rules" rules/asyncapi.yaml || exit 1
+        npx spectral lint "$@" --ruleset "$rules" --fail-severity warn
+
+  asyncapi:compat:
+    desc: Gate - each AsyncAPI major is compared with what was published of it, and its info.version is bumped to match; a breaking change is a new version of the event, or a new major file
+    deps: [install]
+    cmds:
+      - node tools/asyncapi/asyncapi.ts compat
+
+  asyncapi:generate:
+    desc: Generate the resolved AsyncAPI contract, the message types and the table of operations into src/generated/ (task generate runs it)
+    deps: [install]
+    cmds:
+      - node tools/asyncapi/asyncapi.ts generate
+
+  asyncapi:examples:
+    desc: Write messages/ - an example of every message in the AsyncAPI contract, for whoever sends or consumes one before the API exists
+    deps: [install]
+    cmds:
+      - node tools/asyncapi/asyncapi.ts examples
+
+  asyncapi:examples:check:
+    desc: Gate - the committed messages/ match the AsyncAPI contract (run task asyncapi:examples and commit if not)
+    deps: [install]
+    cmds:
+      - node tools/asyncapi/asyncapi.ts examples check
+  # component:asyncapi:end
+
+  # component:consume:start
+  consume:generate:
+    desc: Generate src/generated/consumers.ts - every receive operation of the AsyncAPI contract wired to its file in src/consumers/ (task generate runs it)
+    cmds:
+      - node scripts/consume.ts generate
+
+  consume:scaffold:
+    desc: Write a typed stub in src/consumers/ for every receive operation without a file (task scaffold runs it)
+    cmds:
+      - node scripts/consume.ts scaffold
+
+  consume:check:
+    desc: Gate - every receive operation of the AsyncAPI contract was delivered a message by a scenario in the last full feature run
+    cmds:
+      - node scripts/consume.ts check
+
+  queue:send:
+    desc: Send a message to the API's queue - an example from messages/ by name (task queue:send -- beer_rated), or a file of your own (ENV=local|cloudflare, default local)
+    deps: [install]
+    cmds:
+      - node local/queue.ts send {{.CLI_ARGS}}
+
+  queue:peek:
+    desc: Show how many messages are waiting or being handled, and how many were put aside - counts only, so looking costs a message none of its tries (ENV=local|cloudflare)
+    deps: [install]
+    cmds:
+      - node local/queue.ts peek
+
+  dlq:peek:
+    desc: Show the messages that were put aside and why each was - one that could never succeed, or one the queue gave up offering - without taking them (ENV=local|cloudflare)
+    deps: [install]
+    cmds:
+      - node local/queue.ts dead-letters
+
+  dlq:redrive:
+    desc: Send the messages that were put aside to the queue again, to be handled again - after fixing what failed them (ENV=local|cloudflare)
+    deps: [install]
+    cmds:
+      - node local/queue.ts redrive
+  # component:consume:end
+
+  # component:publish:start
+  publish:generate:
+    desc: Generate src/generated/events.ts - a typed function for every event the AsyncAPI contract says the API publishes (task generate runs it)
+    cmds:
+      - node scripts/publish.ts generate
+
+  publish:check:
+    desc: Gate - every event the AsyncAPI contract says the API publishes was seen published by a scenario in the last full feature run
+    cmds:
+      - node scripts/publish.ts check
+
+  events:tail:
+    desc: Follow the events the API publishes, as they are published - all of them, or one type (task events:tail -- <type>) (ENV=local|cloudflare, default local)
+    deps: [install]
+    cmds:
+      - node local/events.ts tail {{.CLI_ARGS}}
+
+  outbox:list:
+    desc: Show the events written but not yet on the events queue; none means the forwarder is up to date (ENV=local|cloudflare)
+    deps: [install]
+    cmds:
+      - node local/events.ts outbox
+
+  events:unpublished:
+    desc: Show the events that could not be published and why each is there, without taking them (ENV=local|cloudflare)
+    deps: [install]
+    cmds:
+      - node local/events.ts unpublished
+
+  events:retry:
+    desc: Publish the events that were set aside again, after fixing what stopped them; each leaves the list once it is on the events queue. Also sends whatever is waiting in the outbox now (ENV=local|cloudflare)
+    deps: [install]
+    cmds:
+      - node local/events.ts retry
+  # component:publish:end
+
+  # component:data:start
+  data:generate:
+    desc: Write into every specs/contracts/datacontract.v<N>.yaml (starting v0 when there is none) what the AsyncAPI contract decides - a schema object for every event the API publishes, each property's type and whether it is required. What a person wrote is kept; with no file yet, it starts one
+    deps: [generate]
+    env:
+      ODCS_VERSION: '{{.ODCS_VERSION}}'
+    cmds:
+      - node scripts/data.ts generate
+
+  data:layout:
+    desc: Generate src/generated/data.json and data-locations.json - each live data contract major's schema objects, which the compactor types its Parquet by, and where the stack keeps them (task generate runs it)
+    cmds:
+      - node scripts/data.ts layout
+
+  data:compact:
+    desc: Compact the events kept as data into Parquet now, as the daily schedule does - the last DATA_DAYS whole days (3) and today - on the local stack or the deployed one (ENV=local|cloudflare, default local)
+    deps: [install]
+    cmds:
+      - node local/data.ts compact
+
+  data:lint:
+    desc: Gate - every major of the data contract is valid ODCS (the Data Contract CLI) and meets the house rules (rules/datacontract.yaml) and this API's own (.spectral.datacontract.yaml); warnings fail
+    deps: [install]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - |
+        set -e
+        set -- specs/contracts/datacontract.v*.yaml
+        test -e "$1" || { echo "data:lint - no specs/contracts/datacontract.v<N>.yaml, so the events this API publishes are not kept as data"; exit 0; }
+        for contract in "$@"; do uvx --from "datacontract-cli[duckdb]=={{.DATACONTRACT_CLI_VERSION}}" datacontract lint "$contract"; done
+        rules=rules/datacontract.yaml; test -f .spectral.datacontract.yaml && rules=.spectral.datacontract.yaml
+        node --import tsx scripts/rulesets.ts "$rules" rules/datacontract.yaml
+        npx spectral lint "$@" --ruleset "$rules" --fail-severity warn
+
+  data:check:
+    desc: Gate - every major of the data contract is of the pinned ODCS version, its version and id and locations carry its major (/v<N>/, one bucket), describes every event the AsyncAPI contract says the API publishes exactly as it has them, and says where the data is kept, for how long and how fresh
+    deps: [generate]
+    env:
+      ODCS_VERSION: '{{.ODCS_VERSION}}'
+    cmds:
+      - node scripts/data.ts check
+
+  data:compat:
+    desc: Gate - each data contract major is compared with what was published of it (the Data Contract CLI), and its version is bumped to match; a breaking change is a new major file, whose data lands beside the old
+    deps: [install]
+    env:
+      DATACONTRACT_CLI_VERSION: '{{.DATACONTRACT_CLI_VERSION}}'
+    cmds:
+      - node scripts/data.ts compat
+
+  data:test:
+    desc: Gate - the events that landed in R2 keep the data contract, schema and quality rules (the Data Contract CLI), raw and in Parquet. In acceptance it tests what the scenarios published, every one of which must have landed, from a private copy that is removed when the test ends; ENV=cloudflare tests the deployed stack's last DATA_DAYS days (2) where they are, through R2's S3 API
+    env:
+      DATACONTRACT_CLI_VERSION: '{{.DATACONTRACT_CLI_VERSION}}'
+    cmds:
+      - node local/data.ts test
+
+  data:query:
+    desc: Query the events kept in R2 with SQL through DuckDB, a view per event already defined, <event> over the Parquet and <event>_raw over the last 2 days of raw JSON (DATA_RAW_DAYS) - task data:query -- "select * from beer_rated_v1"; with no SQL, its shell. The newest data contract major, or DATA_MAJOR=v<N> (ENV=local|cloudflare, default local)
+    interactive: true
+    env:
+      DUCKDB_VERSION: '{{.DUCKDB_VERSION}}'
+    cmds:
+      - node local/data.ts query {{.CLI_ARGS}}
+
+  data:browse:
+    desc: Browse the events kept in R2 in Harlequin, with the same views (ENV=local|cloudflare, default local)
+    interactive: true
+    env:
+      DUCKDB_VERSION: '{{.DUCKDB_VERSION}}'
+      HARLEQUIN_VERSION: '{{.HARLEQUIN_VERSION}}'
+    cmds:
+      - node local/data.ts browse
+  # component:data:end
+
+  component:list:
+    desc: The template's optional components, and whether this repository has each
+    deps: [install]
+    cmds:
+      - node scripts/components.ts list
+
+  component:remove:
+    desc: Remove an optional component this API does not need - its files, sections, skills and Renovate rules (task component:remove -- <name>); refused while another that needs it remains
+    deps: [install]
+    cmds:
+      - node scripts/components.ts remove {{.CLI_ARGS}}
+
+  component:add:
+    desc: Bring back a removed component, and what it needs, as the template has it now (task component:add -- <name>); no skeleton:lock needed
+    deps: [install]
+    cmds:
+      - node scripts/components.ts add {{.CLI_ARGS}}
+
+  component:acceptance:
+    desc: Gate - what the optional components hold the last feature run to; used by acceptance, against a stack that is already up
+    cmds:
+      - node scripts/components.ts run acceptance
+
+  component:gates:
+    desc: Gate - the gates the optional components still in this repository add to task ci
+    deps: [install]
+    cmds:
+      - node scripts/components.ts run ci
+
+  skills:check:
+    desc: Gate - every skill listed in skills.json is in .claude/skills/, unedited, and at the commit its source is pinned to
+    deps: [install]
+    cmds:
+      - node scripts/skills.ts check
+
+  skills:fetch:
+    desc: Copy the skills listed in skills.json from their sources at the pinned commits - run it when skills:check says a source has moved, and commit the result
+    deps: [install]
+    cmds:
+      - node scripts/skills.ts fetch
+
+  skills:update:
+    desc: Move every skill source to the head of its branch and fetch - what Renovate proposes, done by hand
+    deps: [install]
+    cmds:
+      - node scripts/skills.ts update
+
+  skills:add:
+    desc: Add a skill for this API - one the template offers (task skills:add -- <name>), one from a git repository (-- <name> --repository <url> --path <dir>), or your own (-- <name> --manual)
+    deps: [install]
+    cmds:
+      - node scripts/skills.ts add {{.CLI_ARGS}}
+
+  adopt:
+    desc: Run once, after the first spec - turn a repository created from the template into the API's own (removes template-only files and sections, writes the README)
+    deps: [generate]
+    cmds:
+      - node scripts/adopt.ts
+
+  steps:check:
+    desc: Gate - every step definition is used by a sentence in the feature files
+    deps: [generate]
+    cmds:
+      - node scripts/steps-check.ts
+
+  responses:check:
+    desc: Gate - every response the contract documents was returned to a scenario in the last full feature run
+    cmds:
+      - node scripts/responses-check.ts
+
+  scaffold:
+    desc: Write what follows from the specs - a typed stub for every operation without a file, a pending step for every unbound sentence
+    deps: [generate]
+    cmds:
+      - node scripts/scaffold.ts
+      # What an optional component scaffolds from a contract of its own.
+      - node scripts/components.ts run scaffold
+
+  spec:check:
+    desc: Gate - the contract is valid and every operation is covered by a tagged scenario
+    deps: [install]
+    cmds:
+      - node scripts/spec-check.ts
+
+  slo:check:
+    desc: Gate - each SLO in specs/slos is valid OpenSLO (oslo validate) and one the template can measure - availability, or latency for the API or one operation
+    deps: [install]
+    cmds:
+      - node scripts/slo.ts check
+
+  spec:lint:
+    desc: Gate - every major's contract (specs/contracts/openapi.v<N>.yaml) meets the house rules (rules/house.yaml) and this API's own (.spectral.yaml); warnings fail
+    deps: [install]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - node --import tsx scripts/rulesets.ts .spectral.yaml rules/house.yaml
+      - |
+        set -- specs/contracts/openapi.v*.yaml
+        test -e "$1" || { echo "spec:lint - there is no specs/contracts/openapi.v<N>.yaml to lint"; exit 1; }
+        npx spectral lint "$@" --ruleset .spectral.yaml --fail-severity warn
+
+  mock:
+    desc: Spec phase - serve a mock of every major's contract on http://127.0.0.1:4010 before anything is implemented (-- --dynamic for generated data)
+    deps: [generate]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - npx --yes @stoplight/prism-cli@{{.PRISM_VERSION}} mock src/generated/openapi.json --port {{.MOCK_PORT}} {{.CLI_ARGS}}
+
+  http:generate:
+    desc: Write http/contract.http - a ready-to-send request for every operation in the contract
+    deps: [generate]
+    cmds:
+      - node scripts/http-generate.ts
+    sources:
+      - specs/contracts/openapi.v*.yaml
+      - scripts/http-generate.ts
+    generates:
+      - http/contract.http
+
+  http:check:
+    desc: Gate - the committed http/contract.http matches the contract (run task http:generate and commit if not)
+    deps: [generate]
+    cmds:
+      - node scripts/http-generate.ts check
+
+  readme:generate:
+    desc: Write the README's API section from the contract - once there is a spec, the repository describes the API, not the template
+    deps: [generate]
+    cmds:
+      - node scripts/readme.ts generate
+
+  readme:check:
+    desc: Gate - the README's API section matches the contract (run task readme:generate and commit if not)
+    deps: [generate]
+    cmds:
+      - node scripts/readme.ts check
+
+  http:
+    desc: Explore the API by hand - pick a request from http/*.http and send it (ENV=mock|local|cloudflare, default local; -- --all sends every one)
+    deps: [http:generate]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - |
+        set -e
+        env="{{.ENV | default "local"}}"
+        if [ "$env" != "local" ]; then exec npx httpyac send http/*.http --env "$env" {{.CLI_ARGS}}; fi
+        # The local stack's URL and a token come from the running `task dev`.
+        test -f .local/stack.json || { echo "The local stack is not running. Start it in another terminal with: task dev"; exit 1; }
+        read_stack() { node -p "JSON.parse(require('fs').readFileSync('.local/stack.json','utf8')).$1"; }
+        npx httpyac send http/*.http --env local \
+          --var "base_url=$(read_stack base_url)" --var "token=$(read_stack token)" {{.CLI_ARGS}}
+
+  spec:compat:
+    desc: Gate - changes to the contract since the last published one are listed, and info.version is bumped to match (breaking needs a major)
+    deps: [install]
+    cmds:
+      - node scripts/spec-compat.ts
+
+  typecheck:
+    desc: Gate - the code agrees with the types generated from the contract and the Worker's config
+    deps: [generate]
+    cmds:
+      - npx tsc --noEmit
+
+  test:unit:
+    desc: Gate - unit tests, including that every contract operation has a file and none is still a stub
+    deps: [generate]
+    cmds:
+      - npx vitest run
+
+  build:
+    desc: Bundle the Worker into dist/ with Wrangler, from the generated config - what the local stack runs and what deploys
+    deps: [generate]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - rm -rf dist
+      - npx wrangler deploy --dry-run --outdir "{{.ROOT_DIR}}/dist" --config src/generated/wrangler.json > .task-build.log 2>&1 || { cat .task-build.log; rm -f .task-build.log; exit 1; }
+      - rm -f .task-build.log
+
+  dev:
+    desc: Run the API in workerd, the Workers runtime, and keep it up - prints its URL and a token; task http then talks to it
+    deps: [build]
+    env:
+      NODE_OPTIONS: ''
+    cmds:
+      - node local/stack.mjs
+
+  features:
+    desc: Gate - the feature files, strict, against the built Worker in workerd with its real bindings; every response is held to the contract
+    deps: [build]
+    cmds:
+      - node local/stack.mjs -- task features:run -- {{.CLI_ARGS}}
+
+  contract:fuzz:
+    desc: Gate - schemathesis generates requests from the contract (fixed seed) and checks every response conforms
+    deps: [build]
+    cmds:
+      - node local/stack.mjs -- task contract:fuzz:run
+
+  acceptance:
+    desc: Gate - features, that they reach every documented response, then fuzz - one stack, the built Worker in workerd
+    deps: [build]
+    cmds:
+      - node local/stack.mjs -- task features:run responses:check component:acceptance contract:fuzz:run
+
+  features:run:
+    desc: The feature files against a stack that is already up (BASE_URL); used by features and acceptance
+    cmds:
+      - npx cucumber-js {{.CLI_ARGS}}
+
+  contract:fuzz:run:
+    desc: The fuzz run against a stack that is already up (BASE_URL); used by contract:fuzz and acceptance
+    cmds:
+      # Start from an empty database whatever ran before.
+      - node local/db.ts reset
+      - >-
+        uvx --from "schemathesis=={{.SCHEMATHESIS_VERSION}}" schemathesis run src/generated/openapi.json
+        --url "$BASE_URL" --seed 1 --max-examples 25 --request-timeout 10
+        -H "Authorization: Bearer $(node local/token.mjs fuzz)"
+        --checks not_a_server_error,status_code_conformance,content_type_conformance,response_schema_conformance
+
+  db:query:
+    desc: Run SQL on the API's database - task db:query -- "select * from beers" (ENV=local|cloudflare, default local, the stack task dev has up; NAME=<stack name> for a deployed one)
+    deps: [install]
+    cmds:
+      - node local/db.ts query {{.CLI_ARGS}}
+
+  logs:
+    desc: What the Worker has logged - the stack task dev has up, or with ENV=cloudflare NAME=<stack name> a deployed one's as it is written
+    deps: [install]
+    cmds:
+      - node local/logs.ts
+
+  infra:validate:
+    desc: Gate - Wrangler accepts the generated config and bundles the Worker for it, as a deploy would (a dry run - no Cloudflare account)
+    cmds:
+      - task: build
+
+  resources:
+    desc: List what a stack is made of - the Worker and everything it is bound to, by kind, from its Wrangler config (ENV=local|cloudflare, default local; NAME=<stack name> for a deployed one)
+    deps: [generate]
+    cmds:
+      - node local/resources.ts
+
+  owner:
+    desc: Show whose a stack is - domain, team, service, repo - and what is not yet set in owner.json (NAME=<stack name>)
+    env:
+      NAME: '{{.NAME}}'
+    cmds:
+      - node scripts/owner.ts show
+
+  ci:
+    desc: Every gate, in order - the definition of done. Red until the contract and features are implemented.
+    cmds:
+      - task: skeleton:check
+      - task: docs:check
+      - task: skills:check
+      - task: spec:check
+      - task: spec:lint
+      - task: spec:compat
+      - task: slo:check
+      - task: http:check
+      - task: readme:check
+      - task: test:unit
+      - task: typecheck
+      - task: steps:check
+      - task: infra:validate
+      - task: component:gates
+      - task: acceptance
+
+  check:
+    desc: The fast gates for the stage in .stage (template, spec, implemented) - nothing started, nothing downloaded. What the pre-push hook runs.
+    deps: [install]
+    cmds:
+      - node scripts/check.ts
+
+  stage:
+    desc: Move to the next stage once its fast gates pass, so task check and the hook run them from now on (task stage -- spec | implemented). The skills do this.
+    deps: [install]
+    cmds:
+      - node scripts/check.ts {{.CLI_ARGS}}
+
+  hooks:install:
+    desc: Opt in to the pre-push hook - git runs task check before every push (skip one push with git push --no-verify)
+    cmds:
+      - git config core.hooksPath .githooks
+    status:
+      - test "$(git config core.hooksPath)" = ".githooks"
+
+  # --- Your Cloudflare account (opt-in; see "Deploy" in docs/deploying.md) ---
+
+  deploy:
+    desc: Build and deploy to Cloudflare with Wrangler - creates what the stack is bound to if the account lacks it, applies migrations/, then deploys the Worker (NAME=<stack name>; -- --dry-run says what it would run)
+    deps: [generate]
+    requires:
+      vars: [NAME]
+    cmds:
+      - node scripts/deploy.ts deploy {{.NAME}} {{.CLI_ARGS}}
+
+  destroy:
+    desc: Remove the deployed stack - its Worker, queues and database; the bucket of events kept as data is left (NAME=<stack name>; -- --dry-run says what it would run)
+    deps: [generate]
+    requires:
+      vars: [NAME]
+    cmds:
+      - node scripts/deploy.ts destroy {{.NAME}} {{.CLI_ARGS}}

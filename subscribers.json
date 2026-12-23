@@ -1,0 +1,4 @@
+{
+  "$comment": "The queues of other services that are to be sent every event this API publishes, by name, as their owners named them: a Cloudflare Queue has one consumer, so each subscriber has a queue of its own, in this account. The stack's own events queue, <name>-events, is always sent to.",
+  "queues": []
+}

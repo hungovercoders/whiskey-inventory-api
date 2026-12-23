@@ -1,0 +1,4 @@
+# Generated from specs/contracts/openapi.yaml by `task http:generate` - do not edit; commit it when the contract changes.
+# Send with `task http`, or open in an editor with an HTTP client (httpYac, JetBrains).
+# Environments (mock, local, cloudflare) are in http/http-client.env.json.
+

@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Green on every branch, whatever `ci` is. The gates of the stage the
+  # repository has reached (.stage: template, spec, implemented) and the ones
+  # that need no spec, so a branch where `ci` is red by design - nothing is
+  # implemented yet - still says when something that should hold has broken.
+  stage:
+    name: the gates of this stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # spec:compat compares the contract with the last published one
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - run: task check
+      - run: task infra:validate
+
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # spec:compat compares the contract with the last published one
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      # Every gate, exactly as you run it locally. Red by design until the
+      # contract and feature files in specs/ are implemented. Nothing here
+      # needs, or is given, a Cloudflare account.
+      - run: task ci
+
+  # Opt-in. Skipped until the repository variable CLOUDFLARE_ACCOUNT_ID is set;
+  # see "Deploy from CI" in docs/deploying.md. Deploys main once ci is green.
+  deploy:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: deploy
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # Cloudflare has no keyless sign-in from GitHub Actions: a token scoped to what a deploy does.
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      STACK_NAME: ${{ vars.STACK_NAME }}
+      # Only needed when the contract secures operations.
+      JWT_ISSUER: ${{ vars.JWT_ISSUER }}
+      JWT_AUDIENCE: ${{ vars.JWT_AUDIENCE }}
+      JWT_JWKS_URL: ${{ vars.JWT_JWKS_URL }}
+      # Optional: origins whose browsers may call the API; which of the data contract's servers this stack is.
+      CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+      DATA_SERVER: ${{ vars.DATA_SERVER }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - run: task deploy NAME="$STACK_NAME"

@@ -1,0 +1,86 @@
+{
+  "$comment": "Every skill in .claude/skills/, and for one copied from somewhere else, where it came from. `task skills:check` holds the directory to this file; `task skills:fetch` makes the copies match it; `task skills:add -- <name>` adds one. owner 'template' is in every API built on the template; owner 'api' was added for this API. A skill with no source is written here and maintained by hand. integrations: what this API calls or is called by, each { name, skill (a name above, or null), note }, recorded by /write-spec so the question is asked once.",
+  "sources": {
+    "cloudflare": {
+      "repository": "https://github.com/cloudflare/skills",
+      "branch": "main",
+      "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a"
+    }
+  },
+  "skills": [
+    {
+      "name": "write-spec",
+      "owner": "template",
+      "for": "Writing and changing the spec with the user: the contract and the feature files"
+    },
+    {
+      "name": "write-nfrs",
+      "owner": "template",
+      "for": "Capturing the non-functional requirements with the owner: retention, rate limits, SLOs, recovery and cost, each in its one home"
+    },
+    {
+      "name": "implement-api",
+      "owner": "template",
+      "for": "Implementing the API from the spec until task ci is green"
+    },
+    {
+      "name": "workers-best-practices",
+      "owner": "template",
+      "for": "The Worker itself: what the Workers runtime can and cannot do, and how production Workers are written and configured",
+      "source": "cloudflare",
+      "path": "skills/workers-best-practices",
+      "fetched": "ff191de7d903788eceaf516a514ae7d3b56b924a",
+      "sha256": "adf519036b64a830e7804875b99eb0580a44abced8b59dc7577c93e73608ff44"
+    },
+    {
+      "name": "wrangler",
+      "owner": "template",
+      "for": "Wrangler, which builds, runs and deploys the stack: its commands, its config and the D1, Queues and R2 it manages",
+      "source": "cloudflare",
+      "path": "skills/wrangler",
+      "fetched": "ff191de7d903788eceaf516a514ae7d3b56b924a",
+      "sha256": "431c3fc6b201b374ff74d60bcbdc96a9c6b1e2f8b2a51ca811299aaf0ef5a76a"
+    },
+    {
+      "name": "workers-development",
+      "owner": "template",
+      "for": "The local stack: running, inspecting and debugging the Worker in workerd",
+      "source": "cloudflare",
+      "path": "skills/workers-development",
+      "fetched": "ff191de7d903788eceaf516a514ae7d3b56b924a",
+      "sha256": "b32e7f5cfde20ffad52574f07effe40073036e72170bb643d7343b9ab711653f"
+    }
+  ],
+  "offered": [
+    {
+      "name": "cloudflare",
+      "source": "cloudflare",
+      "path": "skills/cloudflare",
+      "for": "Choosing and using Cloudflare products beyond the ones the template is built on: a reference for each",
+      "when": "The API is to use a Cloudflare product the template does not - KV, Vectorize, Workers AI, Hyperdrive - or a limit of D1, Queues or R2 is in question"
+    },
+    {
+      "name": "durable-objects",
+      "source": "cloudflare",
+      "path": "skills/durable-objects",
+      "for": "State that one object owns and coordinates: counters, sessions, anything D1's batches cannot keep consistent",
+      "when": "The API needs strict ordering or coordination per entity that a database row and a version cannot give"
+    },
+    {
+      "name": "workers-profiling",
+      "source": "cloudflare",
+      "path": "skills/workers-profiling",
+      "for": "Finding where a deployed Worker spends CPU time and memory",
+      "when": "A latency SLO is at risk, or requests are being cut off at the CPU limit"
+    },
+    {
+      "name": "basin",
+      "source": "cloudflare",
+      "path": "skills/basin",
+      "for": "Cloudflare's own analytics on data in R2: pipelines, catalog and SQL over the events kept as data",
+      "when": "The events kept in R2 are to be queried on Cloudflare itself rather than with DuckDB",
+      "component": "data"
+    }
+  ],
+  "integrations": []
+}

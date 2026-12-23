@@ -1,0 +1,74 @@
+// The stack: one Worker and what it is bound to. This file is the skeleton's,
+// the same for every API. What a contract or the owner decides - the stack's
+// name, a major's rate limit - is added by `task generate`, which writes the
+// config that runs locally and deploys (scripts/wrangler-config.ts), so there
+// is one description of the stack and nothing to keep in step by hand.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Replaced by the stack's name: api-local on your machine, NAME when deployed.
+  "name": "api-local",
+  "main": "src/worker.ts",
+  // What the Workers runtime behaves as. Renovate moves it with wrangler.
+  "compatibility_date": "2026-11-01",
+  // node:async_hooks carries a request's trace; process.env reads the vars.
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  // Workers Logs keeps every structured line the Worker writes (src/lib/log.ts).
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // The API's data: D1, with its schema in migrations/. Named after the stack.
+  "d1_databases": [{ "binding": "DB", "database_name": "api-local", "migrations_dir": "migrations" }],
+  // Queues: what the Worker sends to (producers) and is handed messages from (consumers).
+  "queues": {
+    "producers": [
+      // component:consume:start
+      // The API's own queue of messages to handle: `task queue:send` and a redriven dead letter are sent here.
+      { "binding": "MESSAGES", "queue": "api-local-messages" },
+      // component:consume:end
+      // component:publish:start
+      // Where published events go: the stack's own events queue. A subscriber's queue is added from subscribers.json.
+      { "binding": "EVENTS", "queue": "api-local-events" },
+      // component:publish:end
+    ],
+    "consumers": [
+      // component:consume:start
+      // A message that fails is offered again after retry_delay seconds, max_retries times, then goes to the
+      // dead-letter queue - which this Worker reads too, to keep it where it can be seen (src/lib/consumer.ts).
+      { "queue": "api-local-messages", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 2, "retry_delay": 30, "dead_letter_queue": "api-local-messages-dlq" },
+      { "queue": "api-local-messages-dlq", "max_batch_size": 10, "max_batch_timeout": 5 },
+      // component:consume:end
+    ]
+  },
+  // The schedule: each cron is handed to what asked for it (src/worker.ts).
+  "triggers": {
+    "crons": [
+      // Every five minutes the Worker asks whether it is keeping its SLOs, and says if not (src/lib/alerts.ts).
+      "*/5 * * * *",
+      // component:publish:start
+      // Every minute the forwarder sends any event still waiting in the outbox.
+      "* * * * *",
+      // component:publish:end
+      // component:data:start
+      // A little after midnight UTC, the last few days of events kept as data are compacted to Parquet.
+      "17 0 * * *",
+      // component:data:end
+    ]
+  },
+  "vars": {
+    // The stack's name, on every log line.
+    "SERVICE_NAME": "api-local",
+    "LOG_LEVEL": "info",
+    // How often an isolate writes the request counts it has gathered, in seconds (src/lib/metrics.ts).
+    "METRICS_FLUSH_SECONDS": "10",
+    // Whose the stack is: owner.json and the git remote, written in when it runs or deploys (scripts/owner.ts).
+    "OWNER_DOMAIN": "",
+    "OWNER_TEAM": "",
+    "REPO": "",
+    "ENVIRONMENT": "",
+    // Sign-in: whose tokens are accepted (docs/deploying.md#authentication). Set at deploy.
+    "JWT_ISSUER": "",
+    "JWT_AUDIENCE": "",
+    "JWT_JWKS_URL": "",
+    // Origins whose browsers may call the API, separated by commas. Empty means no CORS.
+    "CORS_ALLOWED_ORIGINS": ""
+  }
+}

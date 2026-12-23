@@ -1,0 +1,11 @@
+node_modules/
+dist/
+src/generated/
+http/http-client.private.env.json
+.local/
+.wrangler/
+.dev.vars
+.hypothesis/
+.schemathesis/
+.task/
+.claude/worktrees/
