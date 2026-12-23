@@ -38,6 +38,14 @@ for Cloudflare Workers APIs: the skeleton is the same for every API, and only th
 spec and the behaviour behind it are this API's own.
 <!-- api:end -->
 
+## See it working
+
+Staff add a whiskey, change it and fetch it; a duplicate name and a caller who
+is not signed in are refused; the list is checked against the contract. Recorded
+with [apic](https://github.com/hungovercoders/apic) against `task dev`.
+
+![The Whiskey Inventory API called with apic: a whiskey is added, changed, fetched and listed](docs/assets/whiskey-inventory-api.gif)
+
 ## Notes
 
 Anything the contract cannot say - why this API exists, who owns it, where it
