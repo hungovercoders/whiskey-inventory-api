@@ -12,9 +12,7 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { parse } from "yaml";
 import { type Contract, contracts } from "./contracts.ts";
 import { ownerVars, repo } from "./owner.ts";
-// component:data:start
-import { locations, texts } from "./data.ts";
-// component:data:end
+// component:data:removed
 
 export const LOCAL_NAME = "api-local";
 export const GENERATED = "src/generated/wrangler.json";
@@ -101,11 +99,7 @@ export function write(name = LOCAL_NAME, target = GENERATED, settings: Record<st
   // Queues of other services that are to be sent every event this API publishes: theirs, named as they are.
   const subscribers = existsSync(SUBSCRIBERS) ? ((JSON.parse(readFileSync(SUBSCRIBERS, "utf8")) as { queues?: string[] }).queues ?? []) : [];
   const config = configFor(name, target, skeleton, contracts("openapi").map(read), settings, subscribers);
-  // component:data:start
-  // The bucket the data contract says the events are kept in is the Worker's: its DATA binding.
-  const { bucket } = locations(texts(), process.env.DATA_SERVER || "production");
-  if (bucket) config.r2_buckets = [{ binding: "DATA", bucket_name: bucket }];
-  // component:data:end
+  // component:data:removed
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, JSON.stringify(config, null, 2) + "\n");
   return target;

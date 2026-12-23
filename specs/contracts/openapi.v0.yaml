@@ -1,49 +1,300 @@
 openapi: 3.1.0
 info:
-  title: Replace me
+  title: Whiskey Inventory API
   version: 0.1.0
   description: >
-    Replace this file with your API contract. Until it declares at least one
-    operation, `task ci` fails at `spec:check` - that is the template working
-    as intended.
+    One record of every whiskey: its name, the distillery that made it, the
+    country it comes from, its type, its age statement and its strength.
+    Signed-in staff add whiskeys and keep the details current. Anyone can
+    look a whiskey up or read the whole inventory.
 
-# Add your operations here. Every operation needs an operationId, and at
-# least one scenario in specs/features tagged @operation:<operationId>.
-# `task spec:lint` holds this file to rules/house.yaml (lower snake_case
-# names) and to your own rules in .spectral.yaml.
-#
-# This file is major 0 of the contract: its version is 0.x.x, its paths start
-# /v0 and its operationIds end _v0 (e.g. POST /v0/things, create_thing_v0).
-# A later major is a file of its own beside it - specs/contracts/openapi.v1.yaml, /v1,
-# _v1 - served by the same stack, so both majors' consumers keep working.
-paths: {}
+x-rate-limit:
+  requests: 100
+  period_seconds: 10
 
-# To require a signed-in caller, declare it here - for every operation, or
-# under `security:` on the ones that need it:
-#
-# security:
-#   - bearer_auth: []
-#
-# and under components:
-#
-#   securitySchemes:
-#     bearer_auth:
-#       type: http
-#       scheme: bearer
-#       bearerFormat: JWT
-#
-# and document 401 on each, as `$ref: "#/components/responses/Unauthorized"`
-# (below). The router answers it; your operation is never called.
-#
-# To limit how fast a caller may call each operation, say so at the root and
-# document 429 on every operation, as `$ref: "#/components/responses/TooManyRequests"`:
-#
-# x-rate-limit:
-#   requests: 100
-#   period_seconds: 60
+tags:
+  - name: whiskeys
+
+paths:
+  /v0/whiskeys:
+    get:
+      operationId: list_whiskeys_v0
+      summary: List the whiskeys in the inventory
+      tags: [whiskeys]
+      parameters:
+        - name: limit
+          in: query
+          description: The most whiskeys to return in one page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          description: >
+            The next_cursor of the previous page, to continue from where it
+            ended.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 1024
+      responses:
+        "200":
+          description: >
+            A page of whiskeys in name order, ignoring case. Follow
+            next_cursor until it is null to read the whole inventory.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                additionalProperties: false
+                properties:
+                  items:
+                    type: array
+                    maxItems: 100
+                    items:
+                      $ref: "#/components/schemas/Whiskey"
+                  next_cursor:
+                    description: Pass as cursor to get the next page; null on the last page.
+                    type: [string, "null"]
+              example:
+                next_cursor: null
+                items:
+                  - id: 7b0e5a1c-2f4d-4c8e-9a41-5d3c6f0b2e17
+                    name: Lagavulin 16
+                    distillery: Lagavulin
+                    country: Scotland
+                    type: single_malt
+                    age: 16
+                    abv: 43
+                    created_at: "2026-12-23T09:00:00.000Z"
+                    updated_at: "2026-12-23T09:30:00.000Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    post:
+      operationId: create_whiskey_v0
+      summary: Add a whiskey to the inventory
+      tags: [whiskeys]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewWhiskey"
+            example:
+              name: Lagavulin 16
+              distillery: Lagavulin
+              country: Scotland
+              type: single_malt
+              age: 16
+              abv: 43
+      security:
+        - bearer_auth: []
+      responses:
+        "201":
+          description: The whiskey was added.
+          headers:
+            Location:
+              description: Where the new whiskey can be fetched.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Whiskey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /v0/whiskeys/{whiskey_id}:
+    parameters:
+      - $ref: "#/components/parameters/WhiskeyId"
+    get:
+      operationId: get_whiskey_v0
+      summary: Fetch one whiskey
+      tags: [whiskeys]
+      responses:
+        "200":
+          description: The whiskey.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Whiskey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    patch:
+      operationId: update_whiskey_v0
+      summary: Change a whiskey's details
+      tags: [whiskeys]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhiskeyChanges"
+            example:
+              abv: 43.5
+      security:
+        - bearer_auth: []
+      responses:
+        "200":
+          description: The whiskey with the changes applied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Whiskey"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
 components:
+  securitySchemes:
+    # Staff sign in; the router verifies the token before the operation runs.
+    bearer_auth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    WhiskeyId:
+      name: whiskey_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
   schemas:
+    WhiskeyType:
+      type: string
+      enum: [single_malt, blended_malt, single_grain, blended, single_pot_still, bourbon, rye, other]
+
+    NewWhiskey:
+      type: object
+      required: [name, distillery, country, type, abv]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Unique in the inventory, ignoring case and surrounding spaces.
+        distillery:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+          description: Who made it.
+        country:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: \S
+          description: Where it was made.
+        type:
+          $ref: "#/components/schemas/WhiskeyType"
+        age:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 100
+          description: The age statement, in whole years. Leave it out, or null, for a whiskey without one.
+        abv:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Alcohol by volume, percent.
+
+    WhiskeyChanges:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+        distillery:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: \S
+        country:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: \S
+        type:
+          $ref: "#/components/schemas/WhiskeyType"
+        age:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 100
+          description: Null takes the age statement off.
+        abv:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    Whiskey:
+      type: object
+      required: [id, name, distillery, country, type, age, abv, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        distillery:
+          type: string
+        country:
+          type: string
+        type:
+          $ref: "#/components/schemas/WhiskeyType"
+        age:
+          description: The age statement, in whole years; null for a whiskey without one.
+          type: [integer, "null"]
+        abv:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      example:
+        id: 7b0e5a1c-2f4d-4c8e-9a41-5d3c6f0b2e17
+        name: Lagavulin 16
+        distillery: Lagavulin
+        country: Scotland
+        type: single_malt
+        age: 16
+        abv: 43
+        created_at: "2026-12-23T09:00:00.000Z"
+        updated_at: "2026-12-23T09:30:00.000Z"
+
     # The error body the template's router emits (RFC 9457). Reference it
     # from every 4xx/5xx response you document.
     Problem:
@@ -86,10 +337,10 @@ components:
             detail: The request does not satisfy the contract.
             errors:
               - in: body
-                pointer: /name
-                message: must be string
+                pointer: /abv
+                message: must be <= 100
     NotFound:
-      description: The resource does not exist.
+      description: There is no such whiskey in the inventory.
       content:
         application/problem+json:
           schema:
@@ -98,9 +349,9 @@ components:
             type: about:blank
             title: Not Found
             status: 404
-            detail: The resource does not exist.
+            detail: There is no such whiskey in the inventory.
     Unauthorized:
-      description: The caller is not signed in.
+      description: The caller is not signed in. Only staff may change the inventory.
       content:
         application/problem+json:
           schema:
@@ -110,7 +361,7 @@ components:
             title: Unauthorized
             status: 401
     TooManyRequests:
-      description: The caller is calling faster than the contract's x-rate-limit allows.
+      description: The caller called more often than the inventory allows (x-rate-limit). Wait and try again.
       content:
         application/problem+json:
           schema:
@@ -119,3 +370,14 @@ components:
             type: about:blank
             title: Too Many Requests
             status: 429
+    Conflict:
+      description: Another whiskey in the inventory already has that name.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            detail: Another whiskey in the inventory already has that name.

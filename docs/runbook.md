@@ -15,13 +15,8 @@ it starts and once when it stops, with a link to its section below.
 | `api-availability` | More than 1 in 100 requests answered with a server error; with an availability SLO, more than 1 - its target | An operation is failing |
 | `api-latency` | With a latency SLO for the API: more requests slower than its value than its percentile allows | Callers are waiting |
 | `operation-latency` | The same, for the operation a latency SLO names | Callers of that operation are waiting |
-<!-- component:consume:start -->
-| `dead-letters` | Any message has been put aside | A message could not be handled |
-<!-- component:consume:end -->
-<!-- component:publish:start -->
-| `outbox-age` | An event has waited over five minutes to be published | The forwarder is failing, or a queue is refusing events |
-| `events-unpublished` | Any event was set aside as unpublishable | A queue will never take an event, and subscribers have not had it |
-<!-- component:publish:end -->
+<!-- component:consume:removed -->
+<!-- component:publish:removed -->
 
 Where alerts go is a secret of the Worker, a webhook that takes a JSON body
 with `text`:
@@ -91,70 +86,11 @@ did not expect, or the database refused it.
 [api-latency](#api-latency) with that `operation_id`; the cause is in that
 operation's store functions.
 
-<!-- component:consume:start -->
-## Messages
+<!-- component:consume:removed -->
 
-A message is offered three times, 30 seconds apart. One that still fails
-goes to the dead-letter queue, which the Worker also reads: every message
-put aside is kept in the `dead_letters` table, with why.
+<!-- component:publish:removed -->
 
-## dead-letters
-
-**Means** a message was put aside: it did not match the contract, its
-consumer rejected it, or it failed every time it was offered.
-
-1. `task dlq:peek` shows each one and its reason. No reason means the queue
-   gave up: the consumer's own failures are in the logs, `Body = message`,
-   `outcome = failed`.
-2. **A sender's mistake** - not JSON, a type the contract does not accept, a
-   payload that breaks it: tell the sender. The message is of no use; remove
-   it with `task db:query -- "delete from dead_letters where id = <id>"`.
-3. **Ours** - a bug, or something the message names that did not exist yet:
-   fix it, then `task dlq:redrive` sends every one to the queue again.
-4. The alert stops when the table is empty.
-<!-- component:consume:end -->
-
-<!-- component:publish:start -->
-## Events
-
-An event is written to the outbox with the change it is about, and the
-forwarder sends it: once the request is answered, and every minute for
-whatever that missed.
-
-## outbox-age
-
-**Means** events are written but not reaching the queues. Nothing is lost:
-they wait, in order.
-
-1. `task outbox:list` shows what is waiting and the last error for each.
-2. **Usually** a queue is missing or refusing: a subscriber's queue in
-   `subscribers.json` was deleted, or the account is at a limit.
-3. Fix that; the forwarder's next run, within a minute, sends them.
-   `task events:retry` does it now on the local stack.
-
-## events-unpublished
-
-**Means** an event can never be sent - larger than a queue takes, or not
-readable - and was set aside so the ones behind it could go.
-
-1. `task events:unpublished` shows each one and why.
-2. Fix what made it so: usually an event carrying far more than its contract
-   meant it to.
-3. `task events:retry` puts them back to be sent. One that can never go is
-   removed by hand: `task db:query -- "delete from outbox where id = '<event id>'"`,
-   and its subscribers told.
-<!-- component:publish:end -->
-
-<!-- component:data:start -->
-## Events as data
-
-The compaction to Parquet has no alert of its own. Each run logs one line,
-`Body = compacted`, with how many events it wrote and how many it `rejected`;
-an event the contract's types cannot hold is logged as `event not compacted`
-with its id and why, and is still in the raw JSON. No `compacted` line since
-midnight UTC means the run failed: `task data:compact` writes the days again
-([Events as data](data.md#reading-the-data)).
-<!-- component:data:end -->
+<!-- component:data:removed -->
 
 ## Restore the database
 

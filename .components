@@ -1,0 +1,5 @@
+# Components this repository has removed. `task component:add -- <name>` restores one.
+asyncapi
+consume
+data
+publish

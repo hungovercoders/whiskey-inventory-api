@@ -1,14 +1,14 @@
 apiVersion: openslo/v1
 kind: SLO
 metadata:
-  name: beer-catalogue-availability
-  displayName: The catalogue answers without failing
+  name: whiskey-inventory-availability
+  displayName: The inventory answers without failing
 spec:
   description: Callers get an answer that is not a server error.
-  service: beer-catalogue
+  service: whiskey-inventory
   indicator:
     metadata:
-      name: beer-catalogue-server-errors
+      name: whiskey-inventory-server-errors
     spec:
       ratioMetric:
         counter: true

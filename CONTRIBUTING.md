@@ -25,18 +25,9 @@ removal alike. Nothing is changed in the code alone.
 | Fix a bug | A bug is a scenario that is missing or wrong. Write the scenario that fails first, then fix the code |
 | Remove something | Leave it out of the next major's file (breaking), mark it `deprecated: true` in the old one, and delete the old major's file once it is not called; delete the code and steps the gates then call unused |
 | Rename or reshape data | Change the contract; the generated types make the compiler find every use |
-<!-- component:consume:start -->
-| Take a new kind of message | Add its scenarios and a `receive` operation to `specs/contracts/asyncapi.v<N>.yaml`; `task scaffold` writes the stub in `src/consumers/`; implement it |
-| Stop taking a message | Leave its `receive` operation out of the next major's AsyncAPI file (breaking for whoever sends it), publish the old file with `info.x-deprecated: true`, then delete it with its scenarios; delete its file in `src/consumers/` and the steps `steps:check` then calls unused |
-<!-- component:consume:end -->
-<!-- component:publish:start -->
-| Publish a new event, or publish one in a new case | Add its scenarios and a `send` operation to `specs/contracts/asyncapi.v<N>.yaml`; `task generate` writes its function; put `outbox(event)` in the batch that makes the change (`{ ifChanged: true }` after a write that may change nothing) |
-| Change an event that is already published | A change subscribers would notice is a new event: add it with a type ending `.v2`, named `_v2`, and publish both for as long as they need. Remove `.v1` later, as below |
-| Stop publishing an event | Leave its `send` operation out of the next major's AsyncAPI file, then retire the old file as above; `task typecheck` then finds every place it was written |
-<!-- component:publish:end -->
-<!-- component:data:start -->
-| Change an event that is kept as data, or what is promised of the data | The event first, as above; `task data:generate` carries what was added or changed into `specs/contracts/datacontract.v<N>.yaml`, and names what is no longer published for you to remove - breaking for whoever reads the data: the next major's file, whose data lands beside the old. Owner, classification, retention and freshness change there, with a new version (`docs/data.md`) |
-<!-- component:data:end -->
+<!-- component:consume:removed -->
+<!-- component:publish:removed -->
+<!-- component:data:removed -->
 | Use a capability the API removed | `task component:add -- <name>` restores it from the template, with what it needs; then the spec first, as for any change |
 | Change who owns the API | `domain` and `team` in `owner.json`; the next deploy says so on the Worker and every line it logs. The data contract names its own `team` |
 | Update a dependency | Renovate proposes it; `task ci` decides. When it moves a skill source in `skills.json`, run `task skills:fetch` on its branch and push |
@@ -78,50 +69,3 @@ Context is hard to manage, so a document exists only where it is necessary:
 resolve. Raising a budget is a decision: first ask what could be cut, or
 turned into a gate. The README's API section is generated from the contract;
 only its Notes are written by hand.
-
-<!-- template-only:start - removed by `task adopt` when a repository becomes an API -->
-## Changing the template itself
-
-This repository is the template, so it has one more kind of change: to the
-skeleton every API shares.
-
-1. **Open an issue** saying what is missing and what "done" looks like. A
-   change that would help only one API belongs in that API.
-2. **Make it on `main`**, with `task skeleton:lock` in the same commit, and
-   `task changelog:generate` once the branch is up to date with `main`.
-   `ci` is red there by design (there is no spec to implement), so the check
-   that matters is `template`: it makes every step of every example over
-   your change and runs that step's gates there.
-3. **Change the example in the same pull request** when your change needs it
-   to move - a generator's new output, a new required file. Make the step,
-   change it there and save it back:
-   `task example -- beer-catalogue spec`, work in
-   `.local/examples/beer-catalogue-spec`, then
-   `task example:save -- beer-catalogue spec`; the same for `implementation`.
-
-The example is kept on `main` as what each step adds, never as branches:
-
-| `examples/beer-catalogue/` | Holds | Made, `task ci` is |
-| --- | --- | --- |
-| `spec/` | All of `specs/`, and what an API owns beside it: `README.md`, `.stage`, `http/`, `messages/`, `owner.json` and `subscribers.json` | Red by design; `task check` green |
-| `implementation/` | What implementing it adds: `src/operations/`, `src/domain/`, `src/store/`, `src/consumers/`, `migrations/`, `steps/` and their tests | Green |
-
-- **No step holds a skeleton file** (`task example:check`, in `task check`),
-  so an example always has the template as it is: there is nowhere to
-  change the skeleton but `main`. `example:save` refuses to save one.
-- **A made step is a repository of its own**, committed twice: as last
-  published on the default branch, then as it is in your tree. So
-  `spec:compat` and the other compat gates hold the example's contracts to
-  their versions as they would any API's.
-- **`task adopt` deletes `examples/`**, so an API made from the template
-  starts from the template alone.
-- **An optional part of the skeleton is a component:** declared in
-  `components.json`, its sections of shared files marked, so an API can
-  remove it and restore it. `test/components.test.ts` proves the mechanism.
-- **Never rewrite what is pushed.** `main` is protected
-  (`.github/rulesets/protect-demo-branches.json`); only add commits or merges.
-- `renovate.json` keeps npm (wrangler, and workerd with it), GitHub Actions,
-  mise, Prism and schemathesis pins and the skill sources moving; install the
-  Renovate app to switch it on. `skeleton delivers the example` should be
-  required on `main`, so no update merges without it.
-<!-- template-only:end -->

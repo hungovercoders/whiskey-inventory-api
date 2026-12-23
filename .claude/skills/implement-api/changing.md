@@ -27,11 +27,7 @@ new major (`openapi.v2.yaml`) is new operations, `_v2`, over the same store.
   `operationId` has left the contract, and `task steps:check` lists step
   definitions no sentence uses. Delete both, and any domain or store code
   only they used.
-<!-- component:asyncapi:start -->
-  A message no longer received and an event no longer published fail
-  `task typecheck` too: in the consumer's file in `src/consumers/`, and where
-  the event's function was called. Delete the file, or the `outbox(...)` item.
-<!-- component:asyncapi:end -->
+<!-- component:asyncapi:removed -->
 - **Data that is already stored** - scenarios start from an empty database, so
   no gate sees old rows. When the contract gains a required response field,
   give rows stored before it a value: a migration with a default, or when they are read.

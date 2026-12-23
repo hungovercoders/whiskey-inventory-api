@@ -1,4 +1,4 @@
-# template-cloudflare-api
+# Whiskey Inventory API
 
 BDD and contract driven Cloudflare Workers API. `specs/` (`contracts/`, `features/`,
 `slos/`) is the requirement; `task ci` is the definition of done.
@@ -60,20 +60,3 @@ BDD and contract driven Cloudflare Workers API. `specs/` (`contracts/`, `feature
   and committed (`http/contract.http`, the README's API section, whatever a
   gate calls out of date) is made again with the task that gate names. With
   a spec, the repository describes the API, not the template.
-
-<!-- template-only:start - removed by `task adopt` when a repository becomes an API -->
-## Changing the template itself
-
-This repository is the template. Before changing the skeleton or the
-examples, read "Changing the template itself" in `CONTRIBUTING.md` and
-follow it. The rules that prevent damage, so they are always in view:
-
-- Skeleton changes go on `main`, with `task skeleton:lock` in the same commit.
-  The worked example is on `main` too, as what each step adds
-  (`examples/<name>/{spec,implementation}`): change it in the same pull
-  request, through `task example` and `task example:save`, never by hand.
-- Never rebase, amend, reset or force-push `main`.
-- Write a document only when no gate, generator or task description can
-  carry it; give it one reader and one home. Do not raise a `task docs:check`
-  budget to fit new text - cut, or ask the user.
-<!-- template-only:end -->

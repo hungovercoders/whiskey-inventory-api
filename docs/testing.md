@@ -29,14 +29,7 @@ Each gate fails for one reason and says what it is:
   version, or a major deleted that was not published deprecated.
 - **`slo:check`** - an SLO in `specs/slos` that is not valid OpenSLO, that
   the template cannot measure, or that names an operation the contract lacks.
-<!-- component:asyncapi:start -->
-- **`asyncapi:check`**, **`asyncapi:lint`**, **`asyncapi:compat`**,
-  **`asyncapi:examples:check`** - the same four failures for
-  `specs/contracts/asyncapi.v<N>.yaml` as `spec:check`, `spec:lint`, `spec:compat` and
-  `http:check` have for the OpenAPI contract; see
-  [Messages and events](spec.md#messages-and-events-the-asyncapi-contract).
-  Without that file they have nothing to do.
-<!-- component:asyncapi:end -->
+<!-- component:asyncapi:removed -->
 - **`http:check`** - `http/contract.http` no longer matches the contract; run
   `task http:generate` and commit it.
 - **`readme:check`** - the contract describes an API but `README.md` still
@@ -55,27 +48,9 @@ Each gate fails for one reason and says what it is:
   that takes no input.
 - **`infra:validate`** - Wrangler refuses the generated config, or cannot
   bundle the Worker for it: the dry run of a deploy, with no account.
-<!-- component:consume:start -->
-- **`consume:check`** - a `receive` operation of the AsyncAPI contract that
-  no scenario delivered a message to, so the contract says the API accepts
-  something the behaviour spec never shows. Runs in `acceptance`, after the
-  features. `test:unit` (`test/consumers.test.ts`) fails for a `receive`
-  operation with no file in `src/consumers/`, or one that is still a stub.
-<!-- component:consume:end -->
-<!-- component:publish:start -->
-- **`publish:check`** - an event of the AsyncAPI contract (a `send`
-  operation) that no scenario saw published. Every event published while
-  the scenarios run is also held to the contract, looked at or not. Runs in
-  `acceptance`, after the features.
-<!-- component:publish:end -->
-<!-- component:data:start -->
-- **`data:lint`, `data:check`, `data:compat`** - the data contract is not
-  valid ODCS or breaks a house rule; disagrees with the AsyncAPI contract or
-  leaves out what the infrastructure reads; or changed without its version
-  saying so. **`data:test`**, in `acceptance` after the features - an event
-  the scenarios published never landed in R2, or the data that landed
-  breaks the contract. See [Events as data](data.md#gates).
-<!-- component:data:end -->
+<!-- component:consume:removed -->
+<!-- component:publish:removed -->
+<!-- component:data:removed -->
 - **`check`** - not a gate of its own: the fast gates above for the stage in
   `.stage`, which the pre-push hook runs (`task hooks:install`). `template`
   checks the skeleton and docs; `spec` adds the spec gates; `implemented`
@@ -178,15 +153,9 @@ from scratch and throws it away:
 | D1 | A local D1 database, `migrations/` applied | Same engine (SQLite); one location, no replication | the scenarios |
 | Sign-in | The router verifies each token against a local key | Yes, but for whose keys | the scenarios |
 | Rate limit | The rate limiting binding, counted exactly | Deployed, counts are per location and catch up a moment late | the scenarios |
-<!-- component:consume:start -->
-| Queue | Cloudflare Queues in workerd: batches, retries and the dead-letter queue as configured | Simulated. Locally a batch is handed over, and a failed message offered again, in a second | the scenarios |
-<!-- component:consume:end -->
-<!-- component:publish:start -->
-| Events | The outbox in D1, the forwarder, and the events queue; scenarios read what the outbox marks published | Simulated queue. Nothing consumes the events queue locally; the schedule does not run by itself | the scenarios, `publish:check` |
-<!-- component:publish:end -->
-<!-- component:data:start -->
-| Data | A local R2 bucket; `data:test` reads a private copy of what landed, and runs the compaction | Simulated. Locally R2 does not speak S3's API, so the data is read through the admin endpoint | `data:test` |
-<!-- component:data:end -->
+<!-- component:consume:removed -->
+<!-- component:publish:removed -->
+<!-- component:data:removed -->
 | Alerts | The schedule's checks run when asked; nothing is sent | No webhook locally | `test/alerts.test.ts` |
 
 Nothing stands in for the Worker: every request in a scenario or a fuzz run

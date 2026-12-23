@@ -73,51 +73,8 @@ const actions = {
   "/scheduled": async ({ cron }) => ({ result: await worker.scheduled({ cron }) }),
   // What the Worker has logged since the stack started.
   "/logs": async () => ({ logs: server.getLogs() }),
-  // component:data:start
-  // The bucket the events are kept in: its keys under a prefix, one object, and writing one.
-  "/r2/list": async ({ prefix = "" }, env) => {
-    const keys = [];
-    let cursor;
-    do {
-      const page = await env.DATA.list({ prefix, cursor });
-      keys.push(...page.objects.map((object) => object.key));
-      cursor = page.truncated ? page.cursor : undefined;
-    } while (cursor);
-    return { keys };
-  },
-  "/r2/get": async ({ key }, env) => {
-    const object = await env.DATA.get(key);
-    if (!object) throw Object.assign(new Error(`no such object: ${key}`), { status: 404 });
-    return { base64: Buffer.from(await object.arrayBuffer()).toString("base64") };
-  },
-  "/r2/put": async ({ key, base64, contentType }, env) => {
-    await env.DATA.put(key, Buffer.from(base64, "base64"), { httpMetadata: { contentType } });
-    return {};
-  },
-  // component:data:end
-  // component:consume:start
-  // Put a message on the API's queue, as a sender would: { body }, a value sent as JSON or a string sent as text.
-  "/queues/send": async ({ body }, env) => {
-    await send(env, body);
-    return {};
-  },
-  // How many messages were sent, and how many the consumer has finished with:
-  // each message is logged once when it is handled, a duplicate, or put aside.
-  "/queues/settled": async () => ({ sent, dealt_with: outcomes(["handled", "duplicate", "dead_lettered"]) }),
-  // Send every message that was put aside to the queue again.
-  "/queues/redrive": async (_, env) => {
-    const { results } = await env.DB.prepare("select id, body from dead_letters order by id").all();
-    for (const { id, body } of results) {
-      let value = body;
-      try {
-        value = JSON.parse(body);
-      } catch {}
-      await send(env, value);
-      await env.DB.prepare("delete from dead_letters where id = ?").bind(id).run();
-    }
-    return { redriven: results.length };
-  },
-  // component:consume:end
+  // component:data:removed
+  // component:consume:removed
 };
 
 /** The lines of the Worker's log that are a record of its own (src/lib/log.ts), read. */
@@ -130,14 +87,7 @@ function records() {
     }
   });
 }
-// component:consume:start
-let sent = 0;
-async function send(env, body) {
-  await env.MESSAGES.send(body, { contentType: typeof body === "string" ? "text" : "json" });
-  sent++;
-}
-const outcomes = (final) => records().filter((line) => line.Body === "message" && final.includes(line.Attributes?.outcome)).length;
-// component:consume:end
+// component:consume:removed
 
 /** Serve the actions on a port of this run's own, to this machine only. */
 function serveAdmin(env) {

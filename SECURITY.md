@@ -10,15 +10,6 @@ an attacker could do with it.
 You will get a reply once it has been read, and you are credited for the fix
 unless you ask not to be.
 
-<!-- template-only:start - removed by `task adopt` when a repository becomes an API -->
-## What is covered
-
-The template's skeleton on `main`: the router and contract validation, the
-local stack, the gates and generators, the CI workflows and the Wrangler config.
-Only the latest `main` is supported; there are no maintained older versions.
-An API built from the template is its owner's responsibility.
-<!-- template-only:end -->
-
 ## What the skeleton does about security
 
 So you know what to rely on, and what to check when reporting:

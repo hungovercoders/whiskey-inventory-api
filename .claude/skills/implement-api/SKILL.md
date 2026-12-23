@@ -34,9 +34,7 @@ behaviour inside each operation and each step.
 | A typed file for every operation, answering 501 until implemented | `task scaffold` |
 | A typed pending step for every sentence in the feature files | `task scaffold` |
 | A request for every operation, for exploring by hand | `task http:generate` |
-<!-- component:asyncapi:start -->
-| For `specs/contracts/asyncapi.v<N>.yaml`: a typed stub per message received, a typed function per event published | `task scaffold`, `task generate` |
-<!-- component:asyncapi:end -->
+<!-- component:asyncapi:removed -->
 
 So: never write or edit a route table, a type that mirrors the contract or an
 operation's signature by hand, and never write a step definition from
@@ -61,9 +59,7 @@ You bring only the business logic the specs describe. That means you write:
 
 - the body of each step in `steps/` (`task scaffold` writes the outlines)
 - the body of each operation in `src/operations/<operationId>.ts` (likewise)
-<!-- component:consume:start -->
-- the body of each consumer in `src/consumers/<operation>.ts` (likewise)
-<!-- component:consume:end -->
+<!-- component:consume:removed -->
 - `src/domain/`, `src/store/`, the database's schema in `migrations/`, and
   their unit tests in `test/`
 
@@ -120,15 +116,9 @@ it tells you exactly what is missing.
    tagged `@operation:<operationId>`. Read `skills.json`: use its skills
    where they fit, and ask the user before adding one for an integration that
    has none (`task skills:add`); never add one unasked.
-   <!-- component:consume:start -->
-   For a `receive` operation in `specs/contracts/asyncapi.v<N>.yaml`, also follow [messages.md](messages.md).
-   <!-- component:consume:end -->
-   <!-- component:publish:start -->
-   For a `send` operation there, also follow [events.md](events.md).
-   <!-- component:publish:end -->
-   <!-- component:data:start -->
-   With a `specs/contracts/datacontract.v<N>.yaml`, also read [data.md](data.md).
-   <!-- component:data:end -->
+   <!-- component:consume:removed -->
+   <!-- component:publish:removed -->
+   <!-- component:data:removed -->
 2. **`task spec:check` and `task spec:lint`** must pass before you write code.
    If `spec:check` fails the spec is incomplete (an operation with no
    scenario, an unknown tag, an invalid document); if `spec:lint` fails the

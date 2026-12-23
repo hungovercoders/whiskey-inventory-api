@@ -11,9 +11,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/"
-      # component:asyncapi:start
-      - "/tools/asyncapi"
-      # component:asyncapi:end
+      # component:asyncapi:removed
     schedule:
       interval: weekly
     open-pull-requests-limit: 0

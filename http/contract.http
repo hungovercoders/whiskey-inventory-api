@@ -1,4 +1,40 @@
-# Generated from specs/contracts/openapi.yaml by `task http:generate` - do not edit; commit it when the contract changes.
+# Generated from specs/contracts/openapi.v<N>.yaml by `task http:generate` - do not edit; commit it when the contract changes.
 # Send with `task http`, or open in an editor with an HTTP client (httpYac, JetBrains).
 # Environments (mock, local, cloudflare) are in http/http-client.env.json.
 
+@whiskey_id = 00000000-0000-4000-8000-000000000000
+
+### List the whiskeys in the inventory
+# @name list_whiskeys_v0
+# optional query: limit=20
+# optional query: cursor=cursor
+GET {{base_url}}/v0/whiskeys
+
+### Add a whiskey to the inventory
+# @name create_whiskey_v0
+POST {{base_url}}/v0/whiskeys
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Lagavulin 16",
+  "distillery": "Lagavulin",
+  "country": "Scotland",
+  "type": "single_malt",
+  "age": 16,
+  "abv": 43
+}
+
+### Fetch one whiskey
+# @name get_whiskey_v0
+GET {{base_url}}/v0/whiskeys/{{whiskey_id}}
+
+### Change a whiskey's details
+# @name update_whiskey_v0
+PATCH {{base_url}}/v0/whiskeys/{{whiskey_id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "abv": 43.5
+}

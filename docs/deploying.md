@@ -144,26 +144,9 @@ logic: decide it in the operation from `context.caller` and answer 403 with a
 problem. The local test caller proves your routes and rules, not your
 identity provider's configuration.
 
-<!-- component:consume:start -->
-## Messages
+<!-- component:consume:removed -->
 
-The stack makes a queue, `<name>-messages`, and its dead-letter queue,
-`<name>-messages-dlq`; the Worker consumes both. A sender needs the queue's
-name: a Worker in the same account binds to it as a producer, and anything
-else publishes over HTTP with a token that has Queues Edit. How long a batch
-waits, how often a failed message is offered again and after how long are the
-consumer's settings in `wrangler.jsonc`: 3 deliveries, 30 seconds apart.
-<!-- component:consume:end -->
-
-<!-- component:publish:start -->
-## Events
-
-The stack makes its own events queue, `<name>-events`, and the forwarder
-sends every published event to it. A queue has one consumer, so each
-subscriber has a queue of its own, in this account: its owner creates it,
-and you name it in `subscribers.json`. Published events are kept in the
-database for 7 days as the record of what was sent (`EVENT_LOG_DAYS`).
-<!-- component:publish:end -->
+<!-- component:publish:removed -->
 
 ## Logging and alerts
 

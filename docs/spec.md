@@ -123,91 +123,9 @@ rules:
 Treat `rules/house.yaml` as part of the skeleton: change a house standard in
 the template, once, not in one API.
 
-<!-- component:asyncapi:start -->
-## Messages and events: the AsyncAPI contract
-
-An API that takes work from a queue, or publishes what happened, has a second
-contract: `specs/contracts/asyncapi.v<N>.yaml`, an [AsyncAPI](https://www.asyncapi.com) 3.1
-document per live major, versioned apart from the HTTP one. A `receive`
-operation is a message the API accepts; a `send` operation is an event it
-publishes; the stack does what every live major says. An API with neither has
-no such file, and every task below then has nothing to do.
-
-It is held to the same standards as the OpenAPI contract, with AsyncAPI's own
-tools (`tools/asyncapi/`):
-
-| Task | What it holds |
-| --- | --- |
-| `task asyncapi:check` | Each document is valid, of the major its name says, with versioned names, and every operation has a scenario tagged `@operation:<name>` - the same tag as for HTTP, so a name is unique across both contracts |
-| `task asyncapi:lint` | The house rules in `rules/asyncapi.yaml` (lower snake_case names, a summary, a payload schema); this API's own go in `.spectral.asyncapi.yaml`, which extends it |
-| `task asyncapi:compat` | What changed since each major was last published, and that its own `info.version` says so; a breaking change to a published major is refused, as for HTTP |
-| `task asyncapi:examples:check` | `messages/<message>.json`, an example of every message, matches the contract; `task asyncapi:examples` writes them. They are what a sender or consumer builds against before the API exists |
-
-`task generate` also writes `src/generated/messages.d.ts` (a type for every
-payload, by Modelina) and `src/generated/async-operations.ts`.
-
-**Every message is a CloudEvent** 1.0 in structured JSON mode. The envelope
-is the skeleton's (`tools/asyncapi/cloudevent.yaml`); a message extends it
-and adds only what is its own, the `type` it fixes and the shape of `data`:
-
-```yaml
-payload:
-  allOf:
-    - $ref: '../../tools/asyncapi/cloudevent.yaml#/CloudEvent'
-    - type: object
-      required: [data]
-      properties:
-        type: { type: string, const: com.example.beer_catalogue.beer.created.v1 }
-        data: { type: object, required: [beer_id], properties: { beer_id: { type: string } } }
-```
-
-A `type` is `com.<org>.<api>.<thing>.<happened>.v<major>`: lower case, what
-happened in the past tense, the event's own major last. Its message and the
-operations that carry it end with the same major - `beer_created_v1`,
-`publish_beer_created_v1` - so its next version can sit beside it. `asyncapi:check` holds
-every message to the envelope and to a `type` of its own; `asyncapi:lint`
-holds the `type` to that form and the message to
-`contentType: application/cloudevents+json`. At runtime
-`src/lib/cloudevents.ts` sets `id`, `source`, `time` and the trace on what is
-published, and refuses what is received unless it is a CloudEvent the
-contract says the API accepts. A change to the envelope itself counts as a
-breaking change to the contract.
-
-**Changing an event that is already published.** A change consumers would
-notice is a new `type`, ending `.v2` (`beer_created_v2`), published alongside
-`.v1` for as long as they need. Adding a message is not breaking. To stop
-publishing `.v1`, leave it out of the next major's file, publish the old file
-with `info.x-deprecated: true`, and delete it once no one subscribes.
-
-**What counts as breaking.** AsyncAPI's diff compares the two documents path
-by path, so it cannot tell a message the API sends from one it receives. The
-rules are the cautious ones for both: a property removed, retyped or made
-required is breaking, as is a constraint added to a schema already published,
-a removed operation or message, a changed channel address, and deleting the
-contract while it still has operations; a property or message added, and
-words reworded, are not.
-A change the rules cannot place is listed and treated as breaking until a
-person has looked. So the gate never passes a breaking change, and now and
-then asks for a major version where a minor one would have done.
-<!-- component:asyncapi:end -->
-<!-- component:publish:start -->
-**What a subscriber is promised.** An event is published if and only if the
-change it describes was made: both are one write. It is delivered **at least
-once**, and events about one thing **may arrive out of order** - so a
-subscriber tells a repeat by the event's `id` and orders by its `time`. Say
-so in the contract's `info.description`.
-
-**How a subscriber reads one.** Events go to a Cloudflare Queue, and a queue
-has one consumer: the stack's own, `<name>-events`, and a queue of its own
-for each further subscriber, named in `subscribers.json`. The message is the
-CloudEvent itself, as JSON, with no envelope around it: a subscriber's Worker
-reads `message.body.id`, `.type` and `.data`; one outside Cloudflare pulls
-the same body over HTTP.
-<!-- component:publish:end -->
-<!-- component:data:start -->
-**The events as data.** Kept in R2, the events have a third contract,
-`specs/contracts/datacontract.v<N>.yaml`: see [Events as data](data.md).
-<!-- component:data:end -->
+<!-- component:asyncapi:removed -->
+<!-- component:publish:removed -->
+<!-- component:data:removed -->
 
 ## Try the contract before it is built
 

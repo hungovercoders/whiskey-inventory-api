@@ -72,14 +72,6 @@
       "path": "skills/workers-profiling",
       "for": "Finding where a deployed Worker spends CPU time and memory",
       "when": "A latency SLO is at risk, or requests are being cut off at the CPU limit"
-    },
-    {
-      "name": "basin",
-      "source": "cloudflare",
-      "path": "skills/basin",
-      "for": "Cloudflare's own analytics on data in R2: pipelines, catalog and SQL over the events kept as data",
-      "when": "The events kept in R2 are to be queried on Cloudflare itself rather than with DuckDB",
-      "component": "data"
     }
   ],
   "integrations": []
