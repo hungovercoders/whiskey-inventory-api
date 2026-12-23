@@ -5,6 +5,11 @@
       "repository": "https://github.com/cloudflare/skills",
       "branch": "main",
       "commit": "ff191de7d903788eceaf516a514ae7d3b56b924a"
+    },
+    "apic": {
+      "repository": "https://github.com/hungovercoders/apic",
+      "branch": "main",
+      "commit": "a729623d193e446af8c37850cc12cec3a971293d"
     }
   },
   "skills": [
@@ -49,6 +54,15 @@
       "path": "skills/workers-development",
       "fetched": "ff191de7d903788eceaf516a514ae7d3b56b924a",
       "sha256": "b32e7f5cfde20ffad52574f07effe40073036e72170bb643d7343b9ab711653f"
+    },
+    {
+      "name": "apic",
+      "owner": "api",
+      "for": "Calling the API by hand and in smoke tests: apic runs the requests in http/*.http, with captures, assertions and a check of each response against the contract",
+      "source": "apic",
+      "path": "skills/apic",
+      "fetched": "a729623d193e446af8c37850cc12cec3a971293d",
+      "sha256": "b36b1e38b44cad92cf3f32a6b88428e06b40f90e27ba142a421e05b4bd9ca837"
     }
   ],
   "offered": [
