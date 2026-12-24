@@ -9,3 +9,4 @@ http/http-client.private.env.json
 .schemathesis/
 .task/
 .claude/worktrees/
+http/.apic/

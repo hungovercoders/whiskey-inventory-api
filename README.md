@@ -50,3 +50,16 @@ with [apic](https://github.com/hungovercoders/apic) against `task dev`.
 
 Anything the contract cannot say - why this API exists, who owns it, where it
 is deployed - goes below. `task readme:generate` never changes this part.
+
+### For AI agents
+
+`.mcp.json` registers the MCP server of [apic](https://github.com/hungovercoders/apic)
+(`apic mcp --dir http --env local`), so an agent started in this repository
+can list, describe and run the requests in `http/` as tools. It needs `apic`
+on the `PATH`. For the local stack, put the URL `task dev` prints and a token
+from `node local/token.mjs <name>` under `local` in
+`http/http-client.private.env.json`, which git ignores:
+
+```json
+{ "local": { "base_url": "http://127.0.0.1:<port>", "token": "<token>" } }
+```

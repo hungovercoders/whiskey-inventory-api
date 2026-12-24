@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "api": {
+      "args": [
+        "mcp",
+        "--dir",
+        "http",
+        "--env",
+        "local"
+      ],
+      "command": "apic"
+    }
+  }
+}
